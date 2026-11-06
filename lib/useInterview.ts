@@ -2,21 +2,31 @@
 
 import { useRef, useState } from "react";
 import type { HrStatus } from "@/components/PersonaPanel";
+import { toAnswerPairs } from "./answer-pairs";
+import { CHARACTER_IDS } from "./characters";
+import { addToHistory } from "./history";
 import { buildPlan } from "./interview-plan";
 import { PERSONAS, type Persona } from "./personas";
 import type { Settings } from "./settings";
 import { readJson, removeKey, writeJson } from "./storage";
-import { LIMITS, type ActiveInterview, type CharacterId, type InterviewStreamEvent } from "./types";
+import {
+  LIMITS,
+  type ActiveInterview,
+  type CharacterId,
+  type HistoryRecord,
+  type InterviewStreamEvent,
+  type Review,
+} from "./types";
 
-const CHARACTERS: readonly CharacterId[] = ["friendly", "strict", "hurried"];
 const ACTIVE_KEY = "active";
 
 export type Draft = { personaId: Persona["id"]; characterId: CharacterId };
+export type ReviewState = { status: "idle" | "loading" } | { status: "error"; message: string };
 
 // Face and character are drawn independently, so the portrait never gives away the HR style.
 function drawDraft(): Draft {
   const pick = <T,>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)];
-  return { personaId: pick(PERSONAS).id, characterId: pick(CHARACTERS) };
+  return { personaId: pick(PERSONAS).id, characterId: pick(CHARACTER_IDS) };
 }
 
 function isActiveInterview(value: unknown): value is ActiveInterview {
@@ -25,7 +35,7 @@ function isActiveInterview(value: unknown): value is ActiveInterview {
   return (
     typeof v.id === "string" &&
     PERSONAS.some((p) => p.id === v.personaId) &&
-    CHARACTERS.includes(v.characterId as CharacterId) &&
+    CHARACTER_IDS.includes(v.characterId as CharacterId) &&
     typeof v.position === "string" &&
     Array.isArray(v.plan) &&
     Array.isArray(v.messages) &&
@@ -34,12 +44,23 @@ function isActiveInterview(value: unknown): value is ActiveInterview {
   );
 }
 
+function isReview(value: unknown): value is Review {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.summary === "string" && Array.isArray(v.answers) && typeof v.demo === "boolean";
+}
+
 function awaitingHr(interview: ActiveInterview): boolean {
   const last = interview.messages[interview.messages.length - 1];
   return interview.phase === "interview" && (!last || last.role === "user" || interview.endedEarly);
 }
 
+function needsReview(interview: ActiveInterview | null): boolean {
+  return Boolean(interview && interview.phase === "finished" && !interview.review);
+}
+
 const LOST_REPLY = "Ответ HR не дошёл. Нажмите «Повторить».";
+const LOST_REVIEW = "Разбор не загрузился. Нажмите «Повторить».";
 
 export function useInterview() {
   // Restored once on first render (the app renders only in the browser, see ClientApp).
@@ -49,6 +70,9 @@ export function useInterview() {
   const [status, setStatus] = useState<HrStatus>("listening");
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(() => (restored && awaitingHr(restored) ? LOST_REPLY : null));
+  const [reviewState, setReviewState] = useState<ReviewState>(() =>
+    needsReview(restored) ? { status: "error", message: LOST_REVIEW } : { status: "idle" },
+  );
   const [storageWarning, setStorageWarning] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -57,6 +81,38 @@ export function useInterview() {
   function persist(next: ActiveInterview) {
     setInterview(next);
     setStorageWarning(!writeJson(ACTIVE_KEY, next));
+  }
+
+  async function requestReview(current: ActiveInterview) {
+    setReviewState({ status: "loading" });
+    try {
+      const response = await fetch("/api/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          characterId: current.characterId,
+          position: current.position,
+          planLength: current.plan.length,
+          endedEarly: current.endedEarly,
+          pairs: toAnswerPairs(current),
+        }),
+      });
+      const data: unknown = await response.json().catch(() => null);
+      const review = (data as { review?: unknown } | null)?.review;
+      if (!response.ok || !isReview(review)) {
+        const message = (data as { error?: unknown } | null)?.error;
+        setReviewState({
+          status: "error",
+          message: typeof message === "string" ? message : `Разбор не получился (ошибка ${response.status}). Нажмите «Повторить».`,
+        });
+        return;
+      }
+      persist({ ...current, review });
+      setReviewState({ status: "idle" });
+    } catch (err) {
+      console.error("[review] request failed", err);
+      setReviewState({ status: "error", message: "Нет связи с сервером. Нажмите «Повторить»." });
+    }
   }
 
   async function requestTurn(current: ActiveInterview, mode: "next" | "farewell") {
@@ -131,11 +187,13 @@ export function useInterview() {
     } else if (!reply) {
       setError("HR ответил пустым сообщением. Нажмите «Повторить».");
     } else {
-      persist({
+      const next: ActiveInterview = {
         ...current,
         messages: [...current.messages, { role: "hr", text: reply }],
         phase: done.final ? "finished" : "interview",
-      });
+      };
+      persist(next);
+      if (done.final) void requestReview(next);
     }
   }
 
@@ -181,15 +239,42 @@ export function useInterview() {
     void requestTurn(interview, interview.endedEarly ? "farewell" : "next");
   }
 
+  function retryReview() {
+    if (!interview || !needsReview(interview) || reviewState.status === "loading") return;
+    void requestReview(interview);
+  }
+
   // Drops the current interview and draws a new HR for the next one.
   function reset() {
     abortRef.current?.abort();
     removeKey(ACTIVE_KEY);
     setInterview(null);
     setError(null);
+    setReviewState({ status: "idle" });
     setStatus("listening");
     setStreamingText(null);
     setDraft(drawDraft());
+  }
+
+  // Saves the finished interview with the "after" rating into History, then clears it.
+  function finish(confidenceAfter: number): boolean {
+    if (!interview || !interview.review) return false;
+    const record: HistoryRecord = {
+      id: interview.id,
+      date: new Date().toISOString(),
+      personaId: interview.personaId,
+      characterId: interview.characterId,
+      position: interview.position,
+      planLength: interview.plan.length,
+      answered: toAnswerPairs(interview).length,
+      endedEarly: interview.endedEarly,
+      confidenceBefore: interview.confidenceBefore,
+      confidenceAfter,
+      summary: interview.review.summary,
+    };
+    if (!addToHistory(record)) return false;
+    reset();
+    return true;
   }
 
   return {
@@ -198,6 +283,7 @@ export function useInterview() {
     status,
     streamingText,
     error,
+    reviewState,
     storageWarning,
     busy,
     canRetry: Boolean(interview && error && awaitingHr(interview)),
@@ -205,7 +291,9 @@ export function useInterview() {
     send,
     end,
     retry,
+    retryReview,
     reset,
+    finish,
   };
 }
 

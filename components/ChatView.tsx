@@ -6,10 +6,14 @@ import type { Settings } from "@/lib/settings";
 import { LIMITS } from "@/lib/types";
 import type { InterviewController } from "@/lib/useInterview";
 import { ConfidenceSlider } from "./ConfidenceSlider";
+import { ReviewView } from "./ReviewView";
+import { button } from "./ui";
 
 type Props = {
   controller: InterviewController;
   settings: Settings;
+  demo: boolean;
+  onSaved: () => void;
 };
 
 const LENGTH_LABEL: Record<Settings["length"], string> = {
@@ -18,14 +22,14 @@ const LENGTH_LABEL: Record<Settings["length"], string> = {
   12: "12 вопросов",
 };
 
-export function ChatView({ controller, settings }: Props) {
+export function ChatView({ controller, settings, demo, onSaved }: Props) {
   const { interview } = controller;
-  if (!interview) return <BeforeScreen controller={controller} settings={settings} />;
-  if (interview.phase === "finished") return <FinishedPlaceholder controller={controller} />;
+  if (!interview) return <BeforeScreen controller={controller} settings={settings} demo={demo} />;
+  if (interview.phase === "finished") return <ReviewView controller={controller} onSaved={onSaved} />;
   return <Conversation controller={controller} />;
 }
 
-function BeforeScreen({ controller, settings }: { controller: InterviewController; settings: Settings }) {
+function BeforeScreen({ controller, settings, demo }: { controller: InterviewController; settings: Settings; demo: boolean }) {
   const [confidence, setConfidence] = useState(5);
   return (
     <div className="mx-auto flex max-w-md flex-col gap-8 px-4 py-10 lg:px-8 lg:py-16">
@@ -39,13 +43,18 @@ function BeforeScreen({ controller, settings }: { controller: InterviewControlle
           type="button"
           onClick={() => controller.start(confidence, settings)}
           disabled={controller.busy}
-          className="min-h-12 rounded-xl bg-accent px-6 font-semibold text-accent-ink transition-opacity duration-200 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+          className={button.primary}
         >
           Начать
         </button>
         <p className="text-sm text-muted">
           Позиция: {settings.position} · {LENGTH_LABEL[settings.length]}. Изменить можно в настройках.
         </p>
+        {demo ? (
+          <p className="text-sm text-muted">
+            Демо-режим: ИИ не подключён, ответы HR и разбор заготовлены заранее.
+          </p>
+        ) : null}
       </div>
     </div>
   );
@@ -88,7 +97,7 @@ function Conversation({ controller }: { controller: InterviewController }) {
           type="button"
           onClick={controller.end}
           disabled={busy}
-          className="min-h-10 rounded-lg border border-line px-3 text-sm font-medium text-ink transition-colors duration-200 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+          className={`${button.secondary} min-h-10 text-sm`}
         >
           Завершить интервью
         </button>
@@ -96,10 +105,10 @@ function Conversation({ controller }: { controller: InterviewController }) {
 
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-6 lg:px-8" aria-live="polite">
         <ul className="flex flex-col gap-3">
-          {messages.map((m, i) => (
+          {/* One list, so the streaming reply keeps its key when saved and does not re-animate. */}
+          {[...messages, ...(streamingText ? [{ role: "hr" as const, text: streamingText }] : [])].map((m, i) => (
             <Bubble key={i} role={m.role} text={m.text} />
           ))}
-          {streamingText ? <Bubble role="hr" text={streamingText} /> : null}
         </ul>
         {status === "thinking" ? (
           <p className="mt-3 flex items-center gap-2 text-sm text-muted">
@@ -122,7 +131,7 @@ function Conversation({ controller }: { controller: InterviewController }) {
               <button
                 type="button"
                 onClick={controller.retry}
-                className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-lg px-1 font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                className={`${button.quiet} mt-2 text-danger`}
               >
                 <RotateCcw aria-hidden className="size-4" />
                 Повторить
@@ -170,7 +179,7 @@ function Conversation({ controller }: { controller: InterviewController }) {
 function Bubble({ role, text }: { role: "hr" | "user"; text: string }) {
   const isHr = role === "hr";
   return (
-    <li className={`flex ${isHr ? "justify-start" : "justify-end"}`}>
+    <li className={`appear flex ${isHr ? "justify-start" : "justify-end"}`}>
       <p
         className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 leading-relaxed ${
           isHr ? "rounded-bl-md bg-bubble-hr text-ink" : "rounded-br-md bg-accent text-accent-ink"
@@ -180,22 +189,5 @@ function Bubble({ role, text }: { role: "hr" | "user"; text: string }) {
         {text}
       </p>
     </li>
-  );
-}
-
-// Step 4 replaces this with the review and the "after" rating.
-function FinishedPlaceholder({ controller }: { controller: InterviewController }) {
-  return (
-    <div className="mx-auto flex max-w-md flex-col gap-4 px-4 py-10 lg:px-8">
-      <h2 className="text-xl font-bold text-ink">Интервью завершено</h2>
-      <p className="text-muted">Разбор ответов появится здесь на шаге 4.</p>
-      <button
-        type="button"
-        onClick={controller.reset}
-        className="min-h-11 rounded-xl border border-line px-4 font-medium text-ink hover:bg-surface"
-      >
-        Новое интервью
-      </button>
-    </div>
   );
 }

@@ -22,6 +22,33 @@ export type ActiveInterview = {
   confidenceBefore: number;
   phase: "interview" | "finished";
   endedEarly: boolean;
+  review?: Review;
+};
+
+// One answered question: what HR asked (plan step + the exact wording) and what the candidate said.
+export type AnswerPair = { step: PlanStep; question: string; answer: string };
+
+export type ReviewAnswer = { good: string; weak: string; better: string; example: string };
+
+export type Review = {
+  summary: string;
+  answers: ReviewAnswer[];
+  // true when the review was built from templates (demo mode), not by the model.
+  demo: boolean;
+};
+
+export type HistoryRecord = {
+  id: string;
+  date: string;
+  personaId: Persona["id"];
+  characterId: CharacterId;
+  position: string;
+  planLength: number;
+  answered: number;
+  endedEarly: boolean;
+  confidenceBefore: number;
+  confidenceAfter: number;
+  summary: string;
 };
 
 // Limits shared by the client (input hints) and the server (validation).

@@ -42,6 +42,3 @@ export function describeApiError(error: unknown): string {
   }
   return "Что-то пошло не так на сервере. Нажмите «Повторить».";
 }
-
-export const NO_KEY_MESSAGE =
-  "Не задан ключ API. Создайте файл .env.local со строкой ANTHROPIC_API_KEY=ваш_ключ и перезапустите npm run dev.";

@@ -12,15 +12,26 @@ const TABS: { id: Tab; label: string; Icon: typeof MessageSquare }[] = [
 type Props = {
   tab: Tab;
   onTabChange: (tab: Tab) => void;
+  demo: boolean;
   children: ReactNode;
 };
 
 // Left half: logo, navigation and the active section.
-export function WorkPanel({ tab, onTabChange, children }: Props) {
+export function WorkPanel({ tab, onTabChange, demo, children }: Props) {
   return (
     <section className="flex min-h-0 flex-1 flex-col bg-bg lg:h-full">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-4 py-3 lg:px-8 lg:py-4">
-        <span className="text-2xl font-bold tracking-tight text-accent">Hirify</span>
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3 lg:px-8 lg:py-4">
+        <div className="flex items-center gap-2">
+          <span className="text-2xl font-bold tracking-tight text-accent">Hirify</span>
+          {demo ? (
+            <span
+              title="ИИ не подключён: ответы HR и разбор заготовлены заранее"
+              className="rounded-full border border-line px-2 py-0.5 text-xs font-medium text-muted"
+            >
+              Демо
+            </span>
+          ) : null}
+        </div>
         <nav aria-label="Разделы" className="flex gap-1 rounded-xl bg-surface p-1">
           {TABS.map(({ id, label, Icon }) => {
             const active = tab === id;
@@ -30,7 +41,7 @@ export function WorkPanel({ tab, onTabChange, children }: Props) {
                 type="button"
                 onClick={() => onTabChange(id)}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                className={`flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm sm:px-3 font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                   active ? "bg-card text-ink shadow-sm" : "text-muted hover:text-ink"
                 }`}
               >

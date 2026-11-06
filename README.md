@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Hirify — тренажёр собеседований с ИИ-HR
 
-## Getting Started
+Учебный MVP: студент проходит тренировочное собеседование на стажировку. Справа — HR
+(один из трёх портретов, характер скрыт до разбора), слева — чат, история и настройки.
 
-First, run the development server:
+Сценарий: уверенность «до» (1–10) → вопросы по одному → разбор каждого ответа
+(«что хорошо / что слабо / как лучше + пример») → уверенность «после» → запись в Истории.
+
+## Запуск
+
+Нужен Node.js 20+.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Откройте http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Два режима
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Режим | Когда включается | Что происходит |
+|---|---|---|
+| **Демо** | ключа нет, или `HIRIFY_DEMO=1` | HR отвечает заготовками по своему характеру, разбор собирается по шаблону. В шапке метка «Демо». Бесплатно, без интернета к ИИ. |
+| **ИИ** | в `.env.local` есть ключ | HR и разбор — модель `claude-sonnet-5-5` через Claude API. Платно по токенам. |
 
-## Learn More
+Подключить ИИ:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+cp .env.example .env.local
+# вставьте ключ из console.anthropic.com в ANTHROPIC_API_KEY
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Ключ живёт только на сервере (`app/api/**`), в браузер не попадает. `.env.local` в git не коммитится.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Проверка без трат
 
-## Deploy on Vercel
+Мок-сервер повторяет Claude API локально:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+node scripts/mock-claude-api.mjs
+ANTHROPIC_API_KEY=mock-key ANTHROPIC_BASE_URL=http://localhost:4010 npm run dev
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Слова в ответе кандидата включают сбои: `FAIL` — ошибка API, `REFUSE` — отказ модели,
+`CUT` — обрыв связи, `MISMATCH` — неполный разбор.
+
+## Устройство
+
+- `app/api/interview` — реплика HR, стриминг; номер вопроса считает сервер.
+- `app/api/review` — разбор интервью, ответ модели проверяется схемой zod.
+- `lib/server/demo.ts` — заготовки демо-режима.
+- Данные (активное интервью, история, настройки) — в localStorage браузера, ключи `hirify:*`.
+
+## Перед публикацией в интернет
+
+- Добавить ограничение частоты запросов на `/api/*`, иначе чужие люди потратят ключ.
+- История хранится только в одном браузере, без аккаунтов.
+
+## Ассеты
+
+Портреты — [Open Peeps](https://www.openpeeps.com/) (Pablo Stanley), лицензия CC0 1.0, через DiceBear.

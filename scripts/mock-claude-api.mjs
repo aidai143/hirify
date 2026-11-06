@@ -1,7 +1,8 @@
 // Fake Claude Messages API (SSE) for free local testing — no real key, no spend.
 // Run: node scripts/mock-claude-api.mjs, then start the app with
 //   ANTHROPIC_API_KEY=mock-key ANTHROPIC_BASE_URL=http://localhost:4010 npm run dev
-// Answer text triggers: "FAIL" → API 500, "REFUSE" → stop_reason refusal, "CUT" → connection drops mid-reply.
+// Answer text triggers: "FAIL" → API 500, "REFUSE" → stop_reason refusal, "CUT" → connection drops mid-reply,
+// "MISMATCH" → review returns one item too many.
 // Every request body is logged to scripts/mock-requests.jsonl (git-ignored).
 import http from "node:http";
 import fs from "node:fs";
@@ -17,6 +18,21 @@ http.createServer((req, res) => {
     const lastUser = [...(json.messages || [])].reverse().find((m) => m.role === "user");
     const lastText = typeof lastUser?.content === "string" ? lastUser.content : "";
     if (lastText.includes("FAIL")) { res.writeHead(500, { "content-type": "application/json" }); return res.end(JSON.stringify({ type: "error", error: { type: "api_error", message: "boom" } })); }
+    if (!json.stream) {
+      // Review request: structured JSON answer, one item per "Ответ кандидата:" in the transcript.
+      const count = (lastText.match(/Ответ кандидата:/g) || []).length + (lastText.includes("MISMATCH") ? 1 : 0);
+      const review = {
+        summary: "Мок-разбор: общий вывод.",
+        answers: Array.from({ length: count }, (_, i) => ({ good: `Хорошо ${i + 1}`, weak: `Слабо ${i + 1}`, better: `Лучше ${i + 1}`, example: `Пример ${i + 1}` })),
+      };
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({
+        id: "msg_mock", type: "message", role: "assistant", model: json.model,
+        content: [{ type: "text", text: JSON.stringify(review) }],
+        stop_reason: lastText.includes("REFUSE") ? "refusal" : "end_turn", stop_sequence: null,
+        usage: { input_tokens: 500, output_tokens: 300 },
+      }));
+    }
     const step = (json.system || "").split("Текущий шаг:")[1] || "";
     const q = step.match(/«([^»]+)»/);
     const reply = step.includes("попрощайся") ? "Спасибо за время, до свидания!" : step.includes("уточняющий") ? "А можно конкретный пример?" : `Хорошо. ${q ? q[1] : "?"}`;

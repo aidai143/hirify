@@ -1,32 +1,25 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { getPersona } from "@/lib/personas";
-import {
-  describeApiError,
-  FALLBACK_BETA,
-  getClient,
-  hasApiKey,
-  MODEL,
-  NO_KEY_MESSAGE,
-} from "@/lib/server/anthropic";
+import { describeApiError, FALLBACK_BETA, getClient, MODEL } from "@/lib/server/anthropic";
+import { demoReply } from "@/lib/server/demo";
+import { isDemoMode } from "@/lib/server/mode";
 import { buildSystemPrompt, type TurnKind } from "@/lib/server/prompts";
-import { QUESTION_BANK } from "@/lib/questions";
-import { INTERVIEW_LENGTHS, LIMITS, type InterviewStreamEvent } from "@/lib/types";
-
-const MAX_TURNS = Math.max(...INTERVIEW_LENGTHS);
-
-const PlanStepSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("main"), question: z.number().int().min(0).max(QUESTION_BANK.length - 1) }),
-  z.object({ kind: z.literal("followup") }),
-]);
+import {
+  CharacterIdSchema,
+  cleanPosition,
+  MAX_TURNS,
+  PersonaIdSchema,
+  PlanSchema,
+  PositionSchema,
+} from "@/lib/server/schemas";
+import { LIMITS, type InterviewStreamEvent } from "@/lib/types";
 
 const RequestSchema = z.object({
-  personaId: z.enum(["aigerim", "timur", "olga"]),
-  characterId: z.enum(["friendly", "strict", "hurried"]),
-  position: z.string().trim().min(1).max(LIMITS.positionChars),
-  plan: z
-    .array(PlanStepSchema)
-    .refine((plan) => (INTERVIEW_LENGTHS as readonly number[]).includes(plan.length), "invalid plan length"),
+  personaId: PersonaIdSchema,
+  characterId: CharacterIdSchema,
+  position: PositionSchema,
+  plan: PlanSchema,
   // HR greeting + one HR reply per answer: at most 2 messages per turn plus the farewell.
   messages: z
     .array(
@@ -63,8 +56,7 @@ function resolveTurn(body: InterviewRequest): TurnKind | string {
 }
 
 function toApiMessages(body: InterviewRequest): Anthropic.Beta.BetaMessageParam[] {
-  // Candidate-provided text stays in the user role, never in the system prompt.
-  const position = body.position.replace(/[\r\n«»"]/g, " ").trim();
+  const position = cleanPosition(body.position);
   const result: Anthropic.Beta.BetaMessageParam[] = [
     { role: "user", content: `Здравствуйте! Я на собеседование на позицию «${position}».` },
     ...body.messages.map((m) => ({
@@ -79,8 +71,6 @@ function toApiMessages(body: InterviewRequest): Anthropic.Beta.BetaMessageParam[
 }
 
 export async function POST(request: Request) {
-  if (!hasApiKey()) return jsonError(NO_KEY_MESSAGE, 500);
-
   let raw: unknown;
   try {
     raw = await request.json();
@@ -95,7 +85,15 @@ export async function POST(request: Request) {
   if (typeof turn === "string") return jsonError(turn, 409);
 
   const isFinal = turn.kind === "final" || turn.kind === "farewell";
-  const system = buildSystemPrompt(getPersona(body.personaId), body.characterId, turn);
+  const persona = getPersona(body.personaId);
+
+  if (isDemoMode()) {
+    const answers = body.messages.filter((m) => m.role === "user");
+    const reply = demoReply(turn, body.characterId, persona, answers.at(-1)?.text ?? "", body.plan[answers.length - 1]);
+    return streamDemo(reply, isFinal, request.signal);
+  }
+
+  const system = buildSystemPrompt(persona, body.characterId, turn);
   const messages = toApiMessages(body);
   const encoder = new TextEncoder();
 
@@ -148,6 +146,29 @@ export async function POST(request: Request) {
     },
   });
 
+  return new Response(stream, {
+    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+// Same NDJSON protocol as the real stream, with a short "thinking" pause and word-by-word typing.
+function streamDemo(reply: string, isFinal: boolean, signal: AbortSignal): Response {
+  const encoder = new TextEncoder();
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: InterviewStreamEvent) =>
+        controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+      await wait(700);
+      for (const word of reply.split(/(?<= )/)) {
+        if (signal.aborted) break;
+        send({ t: "delta", text: word });
+        await wait(45);
+      }
+      if (!signal.aborted) send({ t: "done", final: isFinal });
+      controller.close();
+    },
+  });
   return new Response(stream, {
     headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
   });
