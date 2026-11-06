@@ -27,6 +27,16 @@
 - Данные: localStorage, ключи с префиксом `hirify:`.
 - Проверка: `npx tsc --noEmit && npm run lint && npm run build`.
 - Запуск: `npm run dev` → http://localhost:3000.
+- Бесплатная проверка без ключа: `node scripts/mock-claude-api.mjs` + `ANTHROPIC_API_KEY=mock-key ANTHROPIC_BASE_URL=http://localhost:4010 npm run dev`.
+  В ответе кандидата слова FAIL / REFUSE / CUT включают ошибку API, отказ модели и обрыв связи.
+
+## Как устроено интервью
+- `lib/interview-plan.ts` — план вопросов; `app/api/interview/route.ts` — сервер решает шаг по числу ответов кандидата.
+- Протокол стрима: NDJSON-события `delta` / `done{final}` / `error` (`lib/types.ts`).
+- Параметры API: `thinking: between_tools`, `effort: low`, `max_tokens: 1024`, `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`; для Sonnet 5.5 покрывает только отказы cyber и frontier_llm).
+- Должность кандидата идёт в user-реплику, не в system (правило 17, закон 7).
+- Активное интервью хранится в `hirify:active` и переживает перезагрузку страницы.
+- Тип HR лежит в состоянии браузера: любопытный пользователь увидит его в DevTools. Для учебного MVP приемлемо.
 
 ## Матрица проверки (что значит «проверено»)
 - Скриншоты 1920 / 1280 / 390, светлая и тёмная тема, без горизонтального вылета; на десктопе половины ровно 50/50.
