@@ -1,26 +1,116 @@
 @import "tailwindcss";
 
+/* Theme tokens. Light/dark differ only here — markup uses tokens, never raw colors. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #ffffff;
+  --surface: #f4f5f7;
+  --card: #ffffff;
+  --ink: #15171b;
+  --muted: #5a6170;
+  --line: #d9dce2;
+  --accent: #0d7a64;
+  --accent-ink: #ffffff;
+  --accent-soft: #e2f3ee;
+  --bubble-hr: #eef0f3;
+  --danger: #b42318;
+  --stage-dim: 0;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0f1115;
+  --surface: #151820;
+  --card: #1b1f27;
+  --ink: #eceef2;
+  --muted: #9aa2b1;
+  --line: #2d323c;
+  --accent: #2fb596;
+  --accent-ink: #06231c;
+  --accent-soft: #12372f;
+  --bubble-hr: #232833;
+  --danger: #f97066;
+  --stage-dim: 0.18;
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-bubble-hr: var(--bubble-hr);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-onest);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  height: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-onest), system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Portrait "breathing": visible by default, animated only when motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .breathe {
+    animation: breathe 5.5s ease-in-out infinite;
+    transform-origin: 50% 100%;
+  }
+  .speaking-bar {
+    animation: speak 0.9s ease-in-out infinite;
+    transform-origin: 50% 100%;
+  }
+  .typing-dot {
+    animation: typing 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1) translateY(0);
+  }
+  50% {
+    transform: scale(1.012) translateY(-0.4%);
+  }
+}
+
+@keyframes speak {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+  }
+  30% {
+    opacity: 1;
+  }
 }
