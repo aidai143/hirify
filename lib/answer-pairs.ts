@@ -1,7 +1,7 @@
-import type { ActiveInterview, AnswerPair } from "./types";
+import type { AnswerPair, ChatMessage, PlanStep } from "./types";
 
 // Answer number i replies to HR turn i, which asked plan[i]. The synthetic farewell is never a pair.
-export function toAnswerPairs(interview: ActiveInterview): AnswerPair[] {
+export function toAnswerPairs(interview: { messages: ChatMessage[]; plan: PlanStep[] }): AnswerPair[] {
   const pairs: AnswerPair[] = [];
   const { messages, plan } = interview;
   for (let i = 1; i < messages.length; i++) {

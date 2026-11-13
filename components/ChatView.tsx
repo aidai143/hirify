@@ -6,6 +6,7 @@ import type { Settings } from "@/lib/settings";
 import { LIMITS } from "@/lib/types";
 import type { InterviewController } from "@/lib/useInterview";
 import { ConfidenceSlider } from "./ConfidenceSlider";
+import { Bubble } from "./Bubble";
 import { ReviewView } from "./ReviewView";
 import { button } from "./ui";
 
@@ -173,21 +174,5 @@ function Conversation({ controller }: { controller: InterviewController }) {
         <p className="mt-1.5 px-2 text-xs text-muted">Enter — отправить, Shift+Enter — новая строка</p>
       </form>
     </div>
-  );
-}
-
-function Bubble({ role, text }: { role: "hr" | "user"; text: string }) {
-  const isHr = role === "hr";
-  return (
-    <li className={`appear flex ${isHr ? "justify-start" : "justify-end"}`}>
-      <p
-        className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 leading-relaxed ${
-          isHr ? "rounded-bl-md bg-bubble-hr text-ink" : "rounded-br-md bg-accent text-accent-ink"
-        }`}
-      >
-        <span className="sr-only">{isHr ? "HR: " : "Вы: "}</span>
-        {text}
-      </p>
-    </li>
   );
 }

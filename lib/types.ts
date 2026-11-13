@@ -49,6 +49,8 @@ export type HistoryRecord = {
   confidenceBefore: number;
   confidenceAfter: number;
   summary: string;
+  // Added 2026-11-13; records saved before that have only the summary.
+  details?: { plan: PlanStep[]; messages: ChatMessage[]; review: Review };
 };
 
 // Limits shared by the client (input hints) and the server (validation).

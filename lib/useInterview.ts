@@ -271,6 +271,7 @@ export function useInterview() {
       confidenceBefore: interview.confidenceBefore,
       confidenceAfter,
       summary: interview.review.summary,
+      details: { plan: interview.plan, messages: interview.messages, review: interview.review },
     };
     if (!addToHistory(record)) return false;
     reset();

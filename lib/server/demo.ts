@@ -38,14 +38,19 @@ const FOLLOWUP: Record<CharacterId, string> = {
 function reaction(characterId: CharacterId, t: AnswerTraits): string {
   switch (characterId) {
     case "friendly":
-      if (t.words < 8) return "Спасибо! Можно было и подробнее, но давайте дальше.";
+      if (t.words < 8)
+        return pick([
+          "Спасибо! Можно было и подробнее, но давайте дальше.",
+          "Хорошо, спасибо. В следующий раз не стесняйтесь рассказать больше.",
+          "Понятно. Мне было бы интересно услышать чуть больше деталей, но идём дальше.",
+        ]);
       return pick(["Спасибо, это интересно.", "Здорово, спасибо, что поделились.", "Понятно, спасибо за ответ."]);
     case "strict":
-      if (t.words < 8) return "Слишком общо.";
+      if (t.words < 8) return pick(["Слишком общо.", "Коротко. Мне нужно больше фактов.", "Это ни о чём не говорит. Дальше."]);
       if (!t.hasNumber && !t.hasExample) return "Принято. Но мне не хватило конкретики.";
       return pick(["Принято.", "Ясно."]);
     case "hurried":
-      if (t.words > 60) return "Так, давайте короче. Понятно.";
+      if (t.words > 60) return pick(["Так, давайте короче. Понятно.", "Стоп-стоп, суть ясна."]);
       return pick(["Ясно, дальше.", "Окей, следующий."]);
   }
 }
