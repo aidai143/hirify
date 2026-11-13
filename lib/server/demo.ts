@@ -62,6 +62,11 @@ const EARLY_GOODBYE: Record<CharacterId, string> = {
   hurried: "Окей, без проблем. Спасибо, до связи!",
 };
 
+// "Руководитель отдела подбора" reads mid-sentence as "руководитель…"; abbreviations like "HR-менеджер" stay as is.
+function roleInSentence(role: string): string {
+  return /^[А-ЯЁ][а-яё]/.test(role) ? role[0].toLowerCase() + role.slice(1) : role;
+}
+
 export function demoReply(
   turn: TurnKind,
   characterId: CharacterId,
@@ -74,10 +79,10 @@ export function demoReply(
     case "greeting": {
       const q = questionText(turn.step);
       if (characterId === "friendly")
-        return `Здравствуйте! Я ${persona.name}, ${persona.role}. Рады вас видеть, не волнуйтесь: у нас несколько простых вопросов. ${q}`;
+        return `Здравствуйте! Я ${persona.name}, ${roleInSentence(persona.role)}. Рады вас видеть, не волнуйтесь: у нас несколько простых вопросов. ${q}`;
       if (characterId === "strict")
-        return `Добрый день. ${persona.name}, ${persona.role}. У нас несколько вопросов, отвечайте по существу. ${q}`;
-      return `Здравствуйте, я ${persona.name.split(" ")[0]}, ${persona.role}. Времени немного, так что сразу к делу. ${q}`;
+        return `Добрый день. ${persona.name}, ${roleInSentence(persona.role)}. У нас несколько вопросов, отвечайте по существу. ${q}`;
+      return `Здравствуйте, я ${persona.name.split(" ")[0]}, ${roleInSentence(persona.role)}. Времени немного, так что сразу к делу. ${q}`;
     }
     case "ask": {
       const next = turn.step.kind === "followup" ? FOLLOWUP[characterId] : questionText(turn.step);
