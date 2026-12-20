@@ -53,6 +53,7 @@ export function WorkPanel({ tab, onTabChange, demo, email, onSignOut, children }
             );
           })}
         </nav>
+        {email ? <span className="hidden max-w-44 truncate text-xs text-muted xl:block">{email}</span> : null}
         <button
           type="button"
           onClick={onSignOut}
