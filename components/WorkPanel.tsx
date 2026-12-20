@@ -1,4 +1,4 @@
-import { History, MessageSquare, Settings } from "lucide-react";
+import { History, LogOut, MessageSquare, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 
 export type Tab = "chat" | "history" | "settings";
@@ -13,11 +13,13 @@ type Props = {
   tab: Tab;
   onTabChange: (tab: Tab) => void;
   demo: boolean;
+  email: string;
+  onSignOut: () => void;
   children: ReactNode;
 };
 
 // Left half: logo, navigation and the active section.
-export function WorkPanel({ tab, onTabChange, demo, children }: Props) {
+export function WorkPanel({ tab, onTabChange, demo, email, onSignOut, children }: Props) {
   return (
     <section className="flex min-h-0 flex-1 flex-col bg-bg lg:h-full">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3 lg:px-8 lg:py-4">
@@ -51,6 +53,15 @@ export function WorkPanel({ tab, onTabChange, demo, children }: Props) {
             );
           })}
         </nav>
+        <button
+          type="button"
+          onClick={onSignOut}
+          title={email ? `Выйти (${email})` : "Выйти"}
+          aria-label="Выйти из аккаунта"
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <LogOut aria-hidden className="size-4" />
+        </button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
     </section>

@@ -11,11 +11,11 @@ import { PersonaPanel } from "./PersonaPanel";
 import { SettingsView } from "./SettingsView";
 import { WorkPanel, type Tab } from "./WorkPanel";
 
-type Props = { demo: boolean };
+type Props = { demo: boolean; email: string; onSignOut: () => void };
 
 // Desktop: strict 50/50, work panel left, interviewer right.
 // Narrow screens: interviewer collapses into a strip above the chat.
-export function AppShell({ demo }: Props) {
+export function AppShell({ demo, email, onSignOut }: Props) {
   const [tab, setTab] = useState<Tab>("chat");
   const [settings, setSettings] = useState(loadSettings);
   const [history, setHistory] = useState(loadHistory);
@@ -46,7 +46,7 @@ export function AppShell({ demo }: Props) {
         <PersonaPanel persona={persona} status={controller.status} />
       </div>
       <div className="order-2 flex min-h-0 flex-1 flex-col lg:order-1 lg:h-dvh">
-        <WorkPanel tab={tab} onTabChange={setTab} demo={demo}>
+        <WorkPanel tab={tab} onTabChange={setTab} demo={demo} email={email} onSignOut={onSignOut}>
           {tab === "chat" ? (
             <ChatView controller={controller} settings={settings} demo={demo} onSaved={handleSaved} />
           ) : tab === "history" ? (
