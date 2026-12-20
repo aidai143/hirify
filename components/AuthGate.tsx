@@ -2,9 +2,10 @@
 
 import type { Session } from "@supabase/supabase-js";
 import { useEffect, useState, type FormEvent } from "react";
+import { setStorageUser } from "@/lib/storage";
 import { getSupabase, isAuthConfigured } from "@/lib/supabase/client";
 import { AppShell } from "./AppShell";
-import { button, card } from "./ui";
+import { button, card, segment } from "./ui";
 
 type Props = { demo: boolean };
 
@@ -38,9 +39,19 @@ export function AuthGate({ demo }: Props) {
       </main>
     );
   }
-  if (!session) return <AuthForm />;
+  if (!session) {
+    setStorageUser("");
+    return <AuthForm />;
+  }
+  // Each account gets its own stored interview and history; key remounts the app on account change.
+  setStorageUser(session.user.id);
   return (
-    <AppShell demo={demo} email={session.user.email ?? ""} onSignOut={() => void getSupabase().auth.signOut()} />
+    <AppShell
+      key={session.user.id}
+      demo={demo}
+      email={session.user.email ?? ""}
+      onSignOut={() => void getSupabase().auth.signOut()}
+    />
   );
 }
 
@@ -50,21 +61,28 @@ function AuthForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rawError, setRawError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
+    setRawError(null);
     setInfo(null);
     const supabase = getSupabase();
     if (mode === "signin") {
       const { error: err } = await supabase.auth.signInWithPassword({ email, password });
-      if (err) setError(translate(err.message));
+      if (err) {
+        setError(translate(err.message));
+        setRawError(err.message);
+      }
     } else {
       const { data, error: err } = await supabase.auth.signUp({ email, password });
-      if (err) setError(translate(err.message));
-      else if (!data.session) setInfo("Мы отправили письмо для подтверждения. Перейдите по ссылке в нём и войдите.");
+      if (err) {
+        setError(translate(err.message));
+        setRawError(err.message);
+      } else if (!data.session) setInfo("Мы отправили письмо для подтверждения. Перейдите по ссылке в нём и войдите.");
     }
     setBusy(false);
   }
@@ -79,6 +97,25 @@ function AuthForm() {
         <h1 className="mt-2 text-xl font-bold text-ink">
           {mode === "signin" ? "Войдите, чтобы потренироваться" : "Создайте аккаунт"}
         </h1>
+        <div role="tablist" className="mt-4 flex gap-1 rounded-xl bg-surface p-1">
+          {(["signin", "signup"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => {
+                setMode(m);
+                setError(null);
+                setRawError(null);
+                setInfo(null);
+              }}
+              className={segment(mode === m)}
+            >
+              {m === "signin" ? "Вход" : "Регистрация"}
+            </button>
+          ))}
+        </div>
         <p className="mt-1 text-sm text-muted">Тренировочные собеседования с ИИ-HR и разбор каждого ответа.</p>
 
         <form onSubmit={submit} className="mt-6 flex flex-col gap-3">
@@ -110,9 +147,10 @@ function AuthForm() {
             className={field}
           />
           {error ? (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
+            <div role="alert" className="text-sm text-danger">
+              <p>{error}</p>
+              {rawError ? <p className="mt-1 text-xs text-muted">Ответ сервера: {rawError}</p> : null}
+            </div>
           ) : null}
           {info ? <p className="text-sm text-good">{info}</p> : null}
           <button type="submit" disabled={busy} className={`${button.primary} mt-2 w-full`}>
@@ -120,17 +158,6 @@ function AuthForm() {
           </button>
         </form>
 
-        <button
-          type="button"
-          onClick={() => {
-            setMode(mode === "signin" ? "signup" : "signin");
-            setError(null);
-            setInfo(null);
-          }}
-          className={`${button.quiet} mt-3 w-full text-sm text-muted`}
-        >
-          {mode === "signin" ? "Нет аккаунта? Зарегистрироваться" : "Уже есть аккаунт? Войти"}
-        </button>
       </div>
     </main>
   );
