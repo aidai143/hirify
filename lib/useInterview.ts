@@ -6,6 +6,7 @@ import { toAnswerPairs } from "./answer-pairs";
 import { CHARACTER_IDS } from "./characters";
 import { addToHistory } from "./history";
 import { buildPlan } from "./interview-plan";
+import { authHeaders } from "./supabase/client";
 import { PERSONAS, type Persona } from "./personas";
 import type { Settings } from "./settings";
 import { readJson, removeKey, writeJson } from "./storage";
@@ -88,7 +89,7 @@ export function useInterview() {
     try {
       const response = await fetch("/api/review", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: JSON.stringify({
           characterId: current.characterId,
           position: current.position,
@@ -129,7 +130,7 @@ export function useInterview() {
     try {
       const response = await fetch("/api/interview", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: JSON.stringify({
           personaId: current.personaId,
           characterId: current.characterId,

@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { getPersona } from "@/lib/personas";
+import { requireUser } from "@/lib/server/auth";
 import { describeApiError, FALLBACK_BETA, getClient, MODEL } from "@/lib/server/anthropic";
 import { demoReply } from "@/lib/server/demo";
 import { isDemoMode } from "@/lib/server/mode";
@@ -71,6 +72,9 @@ function toApiMessages(body: InterviewRequest): Anthropic.Beta.BetaMessageParam[
 }
 
 export async function POST(request: Request) {
+  const auth = await requireUser(request);
+  if (!auth.ok) return jsonError(auth.message, auth.status);
+
   let raw: unknown;
   try {
     raw = await request.json();

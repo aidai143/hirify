@@ -1,5 +1,6 @@
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { requireUser } from "@/lib/server/auth";
 import { describeApiError, FALLBACK_BETA, getClient, MODEL } from "@/lib/server/anthropic";
 import { demoReview } from "@/lib/server/demo";
 import { isDemoMode } from "@/lib/server/mode";
@@ -36,6 +37,9 @@ function jsonError(message: string, status: number) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireUser(request);
+  if (!auth.ok) return jsonError(auth.message, auth.status);
+
   let raw: unknown;
   try {
     raw = await request.json();
