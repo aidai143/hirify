@@ -83,10 +83,13 @@ function AfterRating({ controller, onSaved }: Props) {
   const before = controller.interview?.confidenceBefore ?? 5;
   const [after, setAfter] = useState(before);
   const [saveError, setSaveError] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [improvement, setImprovement] = useState("");
   const delta = after - before;
 
   function save() {
-    if (controller.finish(after)) onSaved();
+    if (rating === 0) return;
+    if (controller.finish(after, { rating, improvement })) onSaved();
     else setSaveError(true);
   }
 
@@ -100,8 +103,47 @@ function AfterRating({ controller, onSaved }: Props) {
         </p>
       </div>
       <ConfidenceSlider value={after} onChange={setAfter} />
-      <button type="button" onClick={save} className={button.primary}>
-        Сохранить в историю
+
+      <div>
+        <h3 className="text-base font-bold text-ink">Насколько полезен этот разбор?</h3>
+        <div role="radiogroup" aria-label="Оценка разбора от 1 до 5" className="mt-3 flex gap-2">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button
+              key={n}
+              type="button"
+              role="radio"
+              aria-checked={rating === n}
+              onClick={() => setRating(n)}
+              className={`${button.secondary} flex-1 ${rating === n ? "border-accent bg-accent text-accent-ink hover:bg-accent" : ""}`}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+        <div className="mt-1 flex justify-between text-xs text-muted">
+          <span>1 — бесполезен</span>
+          <span>5 — очень полезен</span>
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor="improvement" className="text-base font-bold text-ink">
+          Что конкретно вы улучшите в своих ответах?
+        </label>
+        <p className="mt-1 text-sm text-muted">Необязательно, но поможет нам сделать разбор лучше.</p>
+        <textarea
+          id="improvement"
+          rows={3}
+          maxLength={300}
+          value={improvement}
+          onChange={(e) => setImprovement(e.target.value)}
+          placeholder="Например: буду приводить конкретные цифры и результаты"
+          className="mt-2 w-full rounded-xl border border-line bg-bg px-4 py-3 text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        />
+      </div>
+
+      <button type="button" onClick={save} disabled={rating === 0} className={button.primary}>
+        {rating === 0 ? "Поставьте оценку разбору" : "Сохранить в историю"}
       </button>
       {saveError ? (
         <p role="alert" className="text-sm text-danger">

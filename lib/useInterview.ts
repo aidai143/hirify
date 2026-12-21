@@ -7,6 +7,7 @@ import { CHARACTER_IDS } from "./characters";
 import { addToHistory } from "./history";
 import { buildPlan } from "./interview-plan";
 import { authHeaders } from "./supabase/client";
+import { saveSession } from "./supabase/metrics";
 import { PERSONAS, type Persona } from "./personas";
 import type { Settings } from "./settings";
 import { readJson, removeKey, writeJson } from "./storage";
@@ -258,7 +259,7 @@ export function useInterview() {
   }
 
   // Saves the finished interview with the "after" rating into History, then clears it.
-  function finish(confidenceAfter: number): boolean {
+  function finish(confidenceAfter: number, feedback: { rating: number; improvement: string }): boolean {
     if (!interview || !interview.review) return false;
     const record: HistoryRecord = {
       id: interview.id,
@@ -275,6 +276,20 @@ export function useInterview() {
       details: { plan: interview.plan, messages: interview.messages, review: interview.review },
     };
     if (!addToHistory(record)) return false;
+    void saveSession({
+      client_id: interview.id,
+      position: interview.position,
+      persona_id: interview.personaId,
+      character_id: interview.characterId,
+      plan_length: record.planLength,
+      answered: record.answered,
+      ended_early: interview.endedEarly,
+      demo: interview.review.demo,
+      confidence_before: interview.confidenceBefore,
+      confidence_after: confidenceAfter,
+      feedback_rating: feedback.rating,
+      improvement: feedback.improvement.trim().slice(0, 300) || null,
+    });
     reset();
     return true;
   }
